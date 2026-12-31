@@ -35,12 +35,14 @@ export async function storage<T>(
         d.close();
       }
       if (write) {
+        if (snapshot && !snapshot.blob.etag) throw Error("Missing storage version");
         try {
           await put(name, await readFile(file), {
             access: "private",
             addRandomSuffix: false,
             allowOverwrite: !!snapshot,
-            ifMatch: snapshot?.blob.etag,
+            // Compressed downloads return the same storage tag with a weak prefix.
+            ifMatch: snapshot?.blob.etag.replace(/^W\//, ""),
             contentType: "application/octet-stream",
           });
         } catch (e) {
