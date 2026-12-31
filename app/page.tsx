@@ -16,7 +16,7 @@ import {
   FlaskConical,
   LockKeyhole,
   PhoneOff,
-  History,
+  ArrowDownLeft,
   UserRound,
 } from "lucide-react";
 import { type Call, clock, normalize, pending } from "../lib/model";
@@ -145,7 +145,8 @@ function Details({
           <Status c={c} />
         </div>
         <p className="meta">
-          {date(c)} IST {c.duration != null && " · " + clock(c.duration)}
+          {c.incoming ? "Incoming" : "Outgoing"} · {date(c)} IST{" "}
+          {c.duration != null && " · " + clock(c.duration)}
         </p>
         {c.reason && <p className="my-4 break-words">{c.reason}</p>}
         {complete ? (
@@ -215,7 +216,11 @@ function Details({
                     {t.speaker === "Agent" ? <AudioLines /> : <UserRound />}
                   </span>
                   <div>
-                    <b>{t.speaker}</b>
+                    <b>
+                      {c.incoming && t.speaker === "Recipient"
+                        ? "Caller"
+                        : t.speaker}
+                    </b>
                     <small>{t.time}</small>
                     <p>{t.text}</p>
                   </div>
@@ -281,6 +286,7 @@ export default function Home() {
     setLogin(false);
     setAgent(data.agent);
     setCalls(data.calls);
+    select((previous) => previous || data.calls[0]?.id || "");
   }
   useEffect(() => {
     if (!started.current) {
@@ -290,6 +296,43 @@ export default function Home() {
       );
     }
   }, []);
+  const syncingRef = useRef(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState("");
+  async function syncIncoming(manual = false) {
+    if (syncingRef.current || lock.current) return;
+    syncingRef.current = true;
+    setSyncing(true);
+    try {
+      const { added } = await post("inbound", {});
+      if (!lock.current) await load();
+      setSyncNote(
+        added
+          ? added + " new incoming " + (added === 1 ? "call" : "calls")
+          : manual
+            ? "Incoming calls up to date"
+            : "",
+      );
+    } catch {
+      setSyncNote("Couldn’t sync incoming calls. Try again.");
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+  }
+  useEffect(() => {
+    if (!live || !agent) return;
+    const check = () => {
+      if (!document.hidden) void syncIncoming();
+    };
+    check();
+    const timer = setInterval(check, 60000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [agent, live]);
   const watching = calls.find(
     (c) => pending(c) && Date.now() - c.created < 360000,
   )?.id;
@@ -454,6 +497,7 @@ export default function Home() {
                     busy ||
                     calls.some(
                       (c) =>
+                        !c.incoming &&
                         pending(c) &&
                         c.phone === number &&
                         Date.now() - c.created < 360000,
@@ -480,10 +524,20 @@ export default function Home() {
             <section className="card history">
               <div className="flex items-center justify-between">
                 <h2>Call history</h2>
-                <span className="meta">
-                  <History /> IST
-                </span>
+                {live && (
+                  <button
+                    className="secondary"
+                    disabled={syncing || busy}
+                    onClick={() => syncIncoming(true)}
+                  >
+                    <RefreshCw className={syncing ? "animate-spin" : ""} />
+                    Sync incoming
+                  </button>
+                )}
               </div>
+              <p role="status" className="sync-note">
+                {syncNote}
+              </p>
               {calls.length ? (
                 calls.map((c) => (
                   <button
@@ -498,7 +552,9 @@ export default function Home() {
                     }}
                   >
                     <span className="arrow">
-                      {c.status === "Completed" || pending(c) ? (
+                      {c.incoming ? (
+                        <ArrowDownLeft />
+                      ) : c.status === "Completed" || pending(c) ? (
                         <ArrowUpRight />
                       ) : (
                         <PhoneOff />
@@ -506,7 +562,9 @@ export default function Home() {
                     </span>
                     <span>
                       <b>{display(c.phone)}</b>
-                      <small>{date(c)}</small>
+                      <small>
+                        {c.incoming ? "Incoming" : "Outgoing"} · {date(c)} IST
+                      </small>
                     </span>
                     <span className="text-right ml-auto">
                       <Status c={c} />

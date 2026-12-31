@@ -51,7 +51,11 @@ export function save(scope: string, c: Call, old?: Call, d = db()) {
 export function reserve(scope: string, c: Call, d = db()) {
   d.exec("BEGIN IMMEDIATE");
   try {
-    const recent = history(scope, d);
+    const recent = d
+      .prepare("SELECT body FROM calls WHERE scope=? AND created>=?")
+      .all(scope, c.created - 900000)
+      .map((row) => JSON.parse(String(row.body)) as Call)
+      .filter((r) => !r.incoming);
     if (
       d.prepare("SELECT 1 FROM calls WHERE scope=? AND id=?").get(scope, c.id)
     )

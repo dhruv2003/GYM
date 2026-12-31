@@ -17,7 +17,7 @@ export async function GET() {
     : json({ live, authenticated: false });
 }
 async function update(scope: string, c: Call) {
-  if (live && !c.attempt) return;
+  if (live && !c.attempt && !c.incoming) return;
   if (!live && (!pending(c) || Date.now() - c.created < 2600)) return;
   const next = live ? await refresh(c) : sample(c);
   if (JSON.stringify(next) !== JSON.stringify(c))

@@ -90,3 +90,12 @@ test("allowlist matches only complete normalized numbers", () => {
   assert.equal(allowed("+91900000000", list), false);
   assert.equal(allowed("", ""), false);
 });
+
+test("a callback does not consume the outbound limit or prevent a new request", async () => {
+  const { save } = await import("../lib/store.ts");
+  const db = database(":memory:");
+  for (let i = 0; i < 4; i++)
+    save("live", { ...c, id: "in" + i, incoming: true }, undefined, db);
+  assert.equal(reserve("live", c, db), undefined);
+  db.close();
+});

@@ -514,3 +514,27 @@ dialog[open] {
     transition: none !important;
   }
 }
+.sync-note:not(:empty) {
+  color: var(--green);
+  margin: 0 12px 10px;
+  font-size: 13px;
+}
+.row small {
+  font-size: 11px;
+}
+.row {
+  animation: enter 0.25s ease-out;
+}
+@media (max-width: 480px) {
+  .row small {
+    max-width: 155px;
+  }
+  .history .secondary {
+    padding: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    animation: none;
+  }
+}

@@ -18,3 +18,9 @@ The committed Gym Negotiation v1 supplies call_summary. The dashboard also recog
 ## Vercel production
 
 Connect a **private** Blob store to Production, set the server variables from .env.example as sensitive production settings, and deploy with Node 24 or newer. Keep preview builds disconnected from production credentials. Vercel uses a separate SQLite snapshot in the private store with conditional writes. Each operation downloads the snapshot, so this configuration is intended for occasional calls by one owner. No local history is uploaded. Server polling stops after roughly four minutes on Hobby. Use Refresh to check longer calls.
+
+## Incoming calls
+
+The dashboard checks the previous seven days of Sarvam attempts on sign-in, when the page becomes visible and once per minute while visible. **Sync incoming** checks immediately. A daily Vercel cron also runs while the dashboard is closed. Set CRON_SECRET to a long random secret in Vercel Production for that job. The endpoint requires Vercel's bearer token or an authenticated owner POST.
+
+Only non-debug inbound conversations on the configured agent and rented number are imported. Each interaction has a separate entry, even if a previous dial went unanswered. The allowlist still controls outbound dialing only. Recordings stream on demand. Refresh a call for late transcripts and recordings. The history displays the latest 50 calls.

@@ -50,6 +50,7 @@ export function seeds() {
         ][i],
         created: Date.now() - [12, 94, 180, 1450, 1710][i] * 60000,
         status,
+        incoming:i===4,
       };
       return status === "Completed"
         ? sample(c)

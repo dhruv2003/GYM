@@ -1,7 +1,8 @@
 import { clock, type Call } from "./model.ts";
 const env = process.env;
 export const live = env.CALL_MODE === "live";
-export const agent = env.SARVAM_AGENT_ID || (live ? "Agent not configured" : "Demo agent");
+export const agent =
+  env.SARVAM_AGENT_ID || (live ? "Agent not configured" : "Demo agent");
 const org = encodeURIComponent(env.SARVAM_ORG_ID || ""),
   workspace = encodeURIComponent(env.SARVAM_WORKSPACE_ID || "");
 const version = Number(env.SARVAM_APP_VERSION);
@@ -118,7 +119,11 @@ function outcome(v: Fields) {
   };
 }
 export function match(c: Call, items: Fields[]): Call {
-  const a = items.find((i) => c.attempt && i.attempt_id === c.attempt);
+  const a = items.find((i) =>
+    c.incoming
+      ? isInbound(i) && !!c.interaction && i.interaction_id === c.interaction
+      : c.attempt && i.attempt_id === c.attempt,
+  );
   if (!a) return c;
   const interaction = /^\d{8}\/.+/.test(value(a.interaction_id))
     ? value(a.interaction_id)
@@ -171,12 +176,19 @@ export async function refresh(c: Call) {
       Math.max(Date.now(), c.created + 1000),
     ).toISOString(),
     filter_conditions: JSON.stringify([
-      { field: "attempt_id", operator: "equals", value: c.attempt },
+      {
+        field: c.incoming ? "interaction_id" : "attempt_id",
+        operator: "equals",
+        value: c.incoming ? c.interaction : c.attempt,
+      },
     ]),
   });
   const result = await request(analytics + "/attempts?" + query);
   if (!result.ok) throw Error("Analytics " + result.status);
   const next = match(c, (await result.json()).items);
+  return details(next);
+}
+export async function details(next: Call) {
   if (next.interaction && next.status === "Completed") {
     try {
       const res = await request(
@@ -262,4 +274,67 @@ export function evidence(c: Call) {
         prices.size <= 1 &&
         !replies.some((t) => /not confirmed|cancel|नहीं|रद्द/i.test(t))),
   };
+}
+
+function isInbound(a: Fields) {
+  return (
+    a.channel_direction === "inbound" &&
+    !Number(a.is_debug_call || 0) &&
+    !!env.SARVAM_CALLER_NUMBER &&
+    a.bot_contact_identifier === env.SARVAM_CALLER_NUMBER &&
+    /^\d{8}\/.+/.test(value(a.interaction_id))
+  );
+}
+
+export async function inboundAttempts() {
+  const end = Date.now();
+  const found = new Map<string, Fields>();
+  for (let offset = 0; offset < 5000; offset += 500) {
+    const query = new URLSearchParams({
+      start_datetime: new Date(end - 7 * 86400000).toISOString(),
+      end_datetime: new Date(end).toISOString(),
+      filter_conditions: JSON.stringify([
+        { field: "channel_direction", operator: "equals", value: "inbound" },
+      ]),
+      limit: "500",
+      offset: String(offset),
+      sort_by: "attempted_at",
+      sort_order: "desc",
+    });
+    const res = await request(analytics + "/attempts?" + query);
+    if (!res.ok) throw Error("Inbound analytics " + res.status);
+    const page = await res.json();
+    for (const row of page.items)
+      if (isInbound(row)) found.set(row.interaction_id, row);
+    if (page.items.length < 500 || offset + 500 >= page.total) break;
+  }
+  return found;
+}
+
+export function inboundCall(
+  row: Fields,
+  id: string,
+  old?: Call,
+): Call | undefined {
+  if (!isInbound(row)) return;
+  const stamp = value(row.attempted_at) || value(row.start_datetime);
+  const created = Date.parse(
+    /(Z|[+-]\d\d:\d\d)$/i.test(stamp) ? stamp : stamp + "Z",
+  );
+  if (!Number.isFinite(created)) return;
+  return match(
+    {
+      ...old,
+      id,
+      created,
+      incoming: true,
+      phone:
+        value(row.user_contact) ||
+        value(row.user_contact_masked) ||
+        "Unknown caller",
+      interaction: value(row.interaction_id),
+      status: old?.status || "Requested",
+    },
+    [row],
+  );
 }

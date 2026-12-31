@@ -11,6 +11,7 @@ export type Turn = { speaker: string; text: string; time?: string };
 export type Call = {
   id: string;
   phone: string;
+  incoming?: boolean;
   created: number;
   status: string;
   duration?: number;
@@ -30,5 +31,8 @@ export const clock = (seconds: number) =>
     .join(":");
 
 export function allowed(phone: string, list = process.env.ALLOWED_TEST_NUMBER) {
-  return !!phone && !!list?.split(",").some((entry) => normalize(entry.trim()) === phone);
+  return (
+    !!phone &&
+    !!list?.split(",").some((entry) => normalize(entry.trim()) === phone)
+  );
 }
