@@ -1,0 +1,7 @@
+.env*
+data/
+.playwright-cli/
+output/
+*.sqlite*
+*.tsbuildinfo
+AGENTS.md

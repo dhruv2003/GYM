@@ -1,32 +1,42 @@
+import { storage } from "../../../lib/storage";
 import { after } from "next/server";
 import { owner, json, safe } from "../../../lib/auth";
 import { agent, live, configured, dial, refresh } from "../../../lib/provider";
 import { allowed, normalize, pending, type Call } from "../../../lib/model";
 import { history, find, reserve, save } from "../../../lib/store";
 import { sample } from "../../../lib/demo";
-export const maxDuration = 600;
+export const maxDuration = 300;
 export async function GET() {
   const scope = await owner();
   return scope
-    ? json({ calls: history(scope), live, agent })
+    ? json({
+        calls: await storage(false, (d) => history(scope, d)),
+        live,
+        agent,
+      })
     : json({ live, authenticated: false });
 }
 async function update(scope: string, c: Call) {
   if (live && !c.attempt) return;
   if (!live && (!pending(c) || Date.now() - c.created < 2600)) return;
-  save(scope, live ? await refresh(c) : sample(c), c);
+  const next = live ? await refresh(c) : sample(c);
+  if (JSON.stringify(next) !== JSON.stringify(c))
+    await storage(true, (d) => save(scope, next, c, d));
+  return next;
 }
 async function poll(scope: string, id: string) {
-  for (const seconds of live ? [3, 6, 12, 20, 30, 45, 60, 60, 60] : [3]) {
+  const until = Date.now() + 245000;
+  for (const seconds of live ? [3, 6, 12, 20, 30, 45, 50, 50] : [3]) {
+    if (Date.now() + seconds * 1000 > until) break;
     await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-    const c = find(scope, id);
+    const c = await storage(false, (d) => find(scope, id, d));
     if (!c || !pending(c)) break;
     try {
-      await update(scope, c);
+      const next = await update(scope, c);
+      if (next && !pending(next)) break;
     } catch {
       continue;
     }
-    if (!pending(find(scope, id)!)) break;
   }
 }
 export async function POST(req: Request) {
@@ -36,7 +46,7 @@ export async function POST(req: Request) {
   if (typeof body?.id !== "string" || !/^[\da-f-]{36}$/i.test(body.id))
     return json({ error: "Invalid request." }, 400);
   if (body.refresh) {
-    const c = find(scope, body.id);
+    const c = await storage(false, (d) => find(scope, body.id, d));
     if (!c) return json({}, 404);
     try {
       await update(scope, c);
@@ -52,10 +62,10 @@ export async function POST(req: Request) {
   if (live && !configured())
     return json({ error: "Complete the server settings in .env.local." }, 503);
   const c = { phone, id: body.id, created: Date.now(), status: "Requested" };
-  const error = reserve(scope, c);
+  const error = await storage(true, (d) => reserve(scope, c, d));
   if (error) return json({ error }, 409);
   const result = live ? await dial(c) : c;
-  if (live) save(scope, result, c);
+  if (live) await storage(true, (d) => save(scope, result, c, d));
   if (pending(result)) after(() => poll(scope, c.id));
   return json({ status: result.status });
 }

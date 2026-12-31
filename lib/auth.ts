@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { createHash } from "node:crypto";
-import { db } from "./store.ts";
+import { storage } from "./storage.ts";
 import { live } from "./provider.ts";
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const password = process.env.OWNER_PASSWORD || "";
@@ -9,9 +9,13 @@ export const key = (token: string) =>
 export async function owner() {
   const token = (await cookies()).get("sarvam")?.value;
   if (!token) return;
-  const scope = db()
-    .prepare("SELECT scope FROM sessions WHERE token=? AND expires>?")
-    .get(key(token), Date.now())?.scope;
+  const scope = await storage(
+    false,
+    (d) =>
+      d
+        .prepare("SELECT scope FROM sessions WHERE token=? AND expires>?")
+        .get(key(token), Date.now())?.scope,
+  );
   if (
     typeof scope === "string" &&
     (live

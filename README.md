@@ -14,3 +14,7 @@ Demo Mode creates an isolated browser session with sample gym calls and syntheti
 The committed Gym Negotiation v1 supplies call_summary. The dashboard also recognizes narrowly worded recipient statements such as “Final quote is ₹12,000” and “Offer confirmed”. Check the transcript for other wording. For agents with structured extraction the summary reads agent_variables.final_quoted_price, includes_fees, offer_confirmed and installments (objects with amount and due_date), or installment_1_amount, installment_1_due_date and their installment_2 equivalents. Use currency labels in values. Adapt lib/provider.ts if your existing agent uses different keys. Missing evidence stays unconfirmed. Transcript prices alone never establish agreement.
 
 [Outbound API](https://docs.sarvam.ai/api-reference/instant-outbound/create) · [Analytics](https://docs.sarvam.ai/api-reference/analytics/overview)
+
+## Vercel production
+
+Connect a **private** Blob store to Production, set the server variables from .env.example as sensitive production settings, and deploy with Node 24 or newer. Keep preview builds disconnected from production credentials. Vercel uses a separate SQLite snapshot in the private store with conditional writes. Each operation downloads the snapshot, so this configuration is intended for occasional calls by one owner. No local history is uploaded. Server polling stops after roughly four minutes on Hobby. Use Refresh to check longer calls.

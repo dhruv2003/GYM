@@ -26,21 +26,27 @@ export function history(scope: string, d = db()): Call[] {
     .all(scope)
     .map((r) => JSON.parse(String(r.body)));
 }
-export function find(scope: string, id: string): Call | undefined {
-  const row = db()
+export function find(scope: string, id: string, d = db()): Call | undefined {
+  const row = d
     .prepare("SELECT body FROM calls WHERE scope=? AND id=?")
     .get(scope, id);
   if (row) return JSON.parse(String(row.body));
 }
-export function save(scope: string, c: Call, old?: Call) {
+export function save(scope: string, c: Call, old?: Call, d = db()) {
   if (old)
-    db()
-      .prepare("UPDATE calls SET body=? WHERE scope=? AND id=? AND body=?")
-      .run(JSON.stringify(c), scope, c.id, JSON.stringify(old));
+    d.prepare("UPDATE calls SET body=? WHERE scope=? AND id=? AND body=?").run(
+      JSON.stringify(c),
+      scope,
+      c.id,
+      JSON.stringify(old),
+    );
   else
-    db()
-      .prepare("INSERT OR IGNORE INTO calls VALUES(?,?,?,?)")
-      .run(scope, c.id, c.created, JSON.stringify(c));
+    d.prepare("INSERT OR IGNORE INTO calls VALUES(?,?,?,?)").run(
+      scope,
+      c.id,
+      c.created,
+      JSON.stringify(c),
+    );
 }
 export function reserve(scope: string, c: Call, d = db()) {
   d.exec("BEGIN IMMEDIATE");

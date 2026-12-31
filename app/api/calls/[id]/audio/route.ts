@@ -1,3 +1,4 @@
+import { storage } from "../../../../../lib/storage";
 import { owner, json } from "../../../../../lib/auth";
 import { find } from "../../../../../lib/store";
 import { live, recording } from "../../../../../lib/provider";
@@ -8,7 +9,8 @@ export async function GET(
 ) {
   const scope = await owner();
   if (!scope) return json({}, 401);
-  const c = find(scope, (await params).id);
+  const { id } = await params;
+  const c = await storage(false, (d) => find(scope, id, d));
   if (!c?.interaction || c.status !== "Completed") return json({}, 404);
   const headers = new Headers({
     "Cache-Control": "private, no-store",
